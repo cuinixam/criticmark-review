@@ -1,13 +1,13 @@
 # CriticMark Review
 
-Review CriticMarkup comments and suggestions in markdown files from a side panel in VS Code. You never edit the markup by hand: the extension writes it for you. Files stay compatible with the Track Changes plugin for Obsidian, and an AI agent can reply by editing the same file.
+Review CriticMarkup comments and suggestions on markdown and other text files from a side panel in VS Code. You never edit the markup by hand: the extension writes it into a review file next to yours, so your file stays readable, and an AI agent can reply by editing the review file.
 
 ![The Review panel next to a markdown file with an open thread, two suggestions and a resolved thread](docs/images/review-panel.png)
 
 ## What it does
 
-- The **Review** panel in the right side bar lists every thread and suggestion of the active markdown file. If you do not see it, run **View: Open View…** and choose **Threads**.
-- Select text, right-click, **Add Comment**. A new card opens in the panel with the cursor in its text box. Press **Comment** or `Cmd+Enter` (`Ctrl+Enter` on Windows and Linux) to write it to the file, or **Cancel** or `Escape` to drop it.
+- The **Review** panel in the right side bar lists every thread and suggestion of the active file. If you do not see it, run **View: Open View…** and choose **Threads**.
+- Select text, right-click, **Add Comment**. A new card opens in the panel with the cursor in its text box. Press **Comment** or `Cmd+Enter` (`Ctrl+Enter` on Windows and Linux) to write it to the review file, or **Cancel** or `Escape` to drop it.
 - Without the mouse: select text and press `Cmd+Alt+M` (`Ctrl+Shift+M` on Windows and Linux, where it replaces Show Problems while the editor has focus). Inside a comment or a suggestion, the same key opens its reply box. After you comment, reply or cancel, the cursor goes back to the file.
 
   ![The editor's right-click menu with Add Comment](docs/images/add-comment.png)
@@ -19,15 +19,17 @@ Review CriticMarkup comments and suggestions in markdown files from a side panel
 - Suggestions (`{++…++}`, `{--…--}`, `{~~…~>…~~}`) are coloured in the editor.
 - When the file changes on disk (for example an agent replied), the panel updates.
 
-The extension saves the file after each change, so an agent reading the file on disk sees your comments at once.
+The extension writes each change to disk at once, so an agent reading the review file sees your comments at once.
 
-## Reviewing other files
+## Review files
 
-Code files cannot hold CriticMarkup without breaking their syntax, so the review of any other text file lives in a sidecar file next to it: `foo.c.review` for `foo.c`. You review the same way, from the same panel, and never open the sidecar. An agent reads it and replies in it. Markdown is always reviewed inline.
+The review of a file lives in a sidecar file next to it: `notes.md.review` for `notes.md`, `foo.c.review` for `foo.c`. Code files cannot hold CriticMarkup without breaking their syntax, and a markdown file full of review threads is hard to read in the editor and in any preview. You never open the sidecar. An agent reads it and replies in it.
 
-With no selection, a new comment quotes the current line, and on a blank line it stays on that line. For a comment about the whole file, comment on the first line and say so. Unlike in markdown, you can comment anywhere, including on code that already has a comment.
+A markdown file that already holds CriticMarkup outside code and has no sidecar with content keeps its review inline: its threads show and new comments go into the file itself, as in earlier versions. Once you have accepted, rejected or deleted the last mark, the next comment starts a sidecar.
 
-The differences from markdown:
+With no selection, a new comment quotes the current line, and on a blank line it stays on that line. For a comment about the whole file, comment on the first line and say so. Unlike in an inline review, you can comment anywhere, including on code that already has a comment.
+
+The differences from an inline review:
 
 - Your file only changes when you press **Accept**. Until then the new text of a replacement is drawn by the editor after the old text, and only its first line. The full text is on the card.
 - A thread finds its place by searching for the code it quotes, and uses the lines around it to tell repeated code apart. If that code is rewritten or reformatted, the card shows **Orphaned** and has no highlight. **Accept** is refused for it.
@@ -67,7 +69,7 @@ Every push to `main` runs the tests and then [semantic-release](https://semantic
 ## Settings
 
 - `criticmarkReview.author`: the name written into new comments and replies. When empty, your system user name is used, or `User` if there is none.
-- `criticmarkReview.sidecarExtensions`: the file extensions reviewed with a sidecar file, such as `[".c", ".py"]`. The default `["*"]` means all files, and `[]` means markdown only. Markdown is always reviewed inline.
+- `criticmarkReview.sidecarExtensions`: the file extensions reviewed with a sidecar file, such as `[".c", ".py"]`. The default `["*"]` means all files, markdown included. A markdown file left out of the list, for example with `[]` or `[".py"]`, is reviewed inline, so a review can be continued in Obsidian.
 - Colours: change `criticmarkReview.highlightBackground` (highlighted text) and `criticmarkReview.resolvedBackground` (resolved cards) under `workbench.colorCustomizations`.
 
 ## For AI agents
@@ -77,4 +79,4 @@ Every push to `main` runs the tests and then [semantic-release](https://semantic
 ## Credits
 
 - [CriticMarkup](https://github.com/CriticMarkup/CriticMarkup-toolkit) by Gabe Weatherhead and Erik Hess is the base format.
-- The [Track Changes plugin](https://obsidian.md/plugins?id=track-changes) for Obsidian by Phil Baum adds the `author` and `date` attributes, comment threads and the `{=+…+=}` element. This extension follows the plugin's behaviour so that a file reviewed in VS Code can be continued in Obsidian, and the other way round.
+- The [Track Changes plugin](https://obsidian.md/plugins?id=track-changes) for Obsidian by Phil Baum adds the `author` and `date` attributes, comment threads and the `{=+…+=}` element. This extension reads and writes the same syntax. An inline markdown review can be continued in Obsidian; a review in a sidecar file cannot.

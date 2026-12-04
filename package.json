@@ -2,7 +2,7 @@
   "name": "criticmark-review",
   "displayName": "CriticMark Review",
   "publisher": "cuinixam",
-  "description": "Review CriticMarkup comments and suggestions in markdown and other text files from a side panel, compatible with the Obsidian Track Changes plugin.",
+  "description": "Review CriticMarkup comments and suggestions in markdown and other text files from a side panel, with the review kept in a sidecar file.",
   "icon": "media/icon.png",
   "version": "0.4.1",
   "license": "MIT",
@@ -48,7 +48,7 @@
           "default": [
             "*"
           ],
-          "markdownDescription": "File extensions reviewed with a `.review` sidecar file, such as `.c`. `*` means all files. An empty list means markdown only. Markdown is always reviewed inline."
+          "markdownDescription": "File extensions reviewed with a `.review` sidecar file, such as `.c`. `*` means all files, markdown included. A markdown file left out of the list is reviewed inline, other files left out are not reviewed. A markdown file that already holds CriticMarkup outside code and has no sidecar with content stays inline until it is cleaned."
         }
       }
     },

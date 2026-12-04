@@ -26,9 +26,9 @@ async function until(check: () => boolean): Promise<void> {
     assert.fail('condition not reached');
 }
 
-async function open(source: string, review?: string) {
+async function open(source: string, review?: string, extension = 'c') {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'criticmark-'));
-    const file = path.join(dir, 'sample.c');
+    const file = path.join(dir, `sample.${extension}`);
     const sidecar = `${file}.review`;
     fs.writeFileSync(file, source);
     if (review !== undefined) {
@@ -37,6 +37,18 @@ async function open(source: string, review?: string) {
     const editor = await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(file));
     const api = await vscode.extensions.getExtension('cuinixam.criticmark-review')!.activate() as Api;
     return { file, sidecar, editor, api };
+}
+
+// Answers the modal confirmation of a delete, which a test cannot click.
+async function confirmed<T>(run: () => Promise<T>): Promise<T> {
+    const window = vscode.window as { showWarningMessage: unknown };
+    const original = window.showWarningMessage;
+    window.showWarningMessage = async () => 'Delete';
+    try {
+        return await run();
+    } finally {
+        window.showWarningMessage = original;
+    }
 }
 
 suite('Sidecar review', () => {
@@ -194,5 +206,84 @@ suite('Sidecar review', () => {
         } finally {
             await config.update('sidecarExtensions', undefined, vscode.ConfigurationTarget.Global);
         }
+    });
+});
+
+// Markdown without inline marks takes the same sidecar as a .c file.
+suite('Sidecar review of a markdown file', () => {
+    test('shows the threads on the source', async () => {
+        const { api } = await open(SOURCE, REVIEW, 'md');
+        await until(() => api.cards().length === 1);
+        assert.deepStrictEqual([api.cards()[0].from, api.cards()[0].to], [0, 13]);
+    });
+
+    test('a new comment goes to the sidecar and leaves the markdown alone', async () => {
+        const { api, editor, file, sidecar } = await open(SOURCE, undefined, 'md');
+        editor.selection = new vscode.Selection(0, 0, 0, 6);
+        await vscode.commands.executeCommand('criticmarkReview.addComment');
+        assert.strictEqual(await api.handle({ type: 'submitDraft', body: 'Why?' }), true);
+        assert.strictEqual(fs.readFileSync(file, 'utf8'), SOURCE);
+        assert.match(fs.readFileSync(sidecar, 'utf8'), /^\{line="1" after="[0-9a-f]{8}"==static==\}\{author="[^"]*" date="[^"]*">>Why\?<<\}\n$/);
+    });
+
+    test('reply, resolve and delete change only the sidecar', async () => {
+        const { api, file, sidecar } = await open(SOURCE, REVIEW, 'md');
+        await until(() => api.cards().length === 1);
+        assert.strictEqual(await api.handle({ type: 'reply', id: api.cards()[0].id, body: 'Answer' }), true);
+        await until(() => api.cards()[0].comments.length === 2);
+        assert.strictEqual(await api.handle({ type: 'resolve', id: api.cards()[0].id, resolved: true }), true);
+        assert.match(fs.readFileSync(sidecar, 'utf8'), /status="resolved">>Why static\?<<\}\{author="[^"]*" date="[^"]*">>Answer<<\}\n$/);
+        assert.strictEqual(await confirmed(() => api.handle({ type: 'delete', id: api.cards()[0].id })), true);
+        assert.strictEqual(fs.existsSync(sidecar), false);
+        assert.strictEqual(fs.readFileSync(file, 'utf8'), SOURCE);
+    });
+
+    test('accept changes the markdown and removes the entry', async () => {
+        const { api, file, sidecar } = await open(SOURCE, '{line="1"~~static int x;~>int x;~~}\n', 'md');
+        await until(() => api.cards().length === 1);
+        assert.strictEqual(await api.handle({ type: 'accept', id: api.cards()[0].id }), true);
+        assert.ok(fs.readFileSync(file, 'utf8').startsWith('int x;\n'));
+        assert.strictEqual(fs.existsSync(sidecar), false);
+    });
+
+    test('reject removes the entry and leaves the markdown alone', async () => {
+        const { api, file, sidecar } = await open(SOURCE, '{line="1"~~static int x;~>int x;~~}\n', 'md');
+        await until(() => api.cards().length === 1);
+        assert.strictEqual(await api.handle({ type: 'reject', id: api.cards()[0].id }), true);
+        assert.strictEqual(fs.readFileSync(file, 'utf8'), SOURCE);
+        assert.strictEqual(fs.existsSync(sidecar), false);
+    });
+});
+
+suite('Markdown with inline marks', () => {
+    const INLINE = '# Notes\n\nThis is {==odd==}{author="Max" date="2026-11-02">>Why?<<}\n\nPlain line.\n';
+
+    test('shows its inline threads, and a new comment goes inline', async () => {
+        const { api, editor, file, sidecar } = await open(INLINE, undefined, 'md');
+        await until(() => api.cards().length === 1);
+        editor.selection = new vscode.Selection(4, 0, 4, 5);
+        await vscode.commands.executeCommand('criticmarkReview.addComment');
+        assert.strictEqual(await api.handle({ type: 'submitDraft', body: 'Hm' }), true);
+        assert.match(fs.readFileSync(file, 'utf8'), /\{==Plain==\}\{author="[^"]*" date="[^"]*">>Hm<<\} line\./);
+        assert.strictEqual(fs.existsSync(sidecar), false);
+    });
+
+    test('with a sidecar, its threads show and the inline marks are plain text', async () => {
+        const { api } = await open(INLINE, '{line="5"==Plain==}{author="Max" date="2026-11-02">>Hm<<}\n', 'md');
+        await until(() => api.cards().length === 1 && api.cards()[0].anchor.includes('Plain'));
+    });
+
+    test('once its last mark is gone, the next comment starts a sidecar', async () => {
+        const { api, editor, file, sidecar } = await open(INLINE, undefined, 'md');
+        await until(() => api.cards().length === 1);
+        const clean = '# Notes\n\nThis is odd\n\nPlain line.\n';
+        await editor.edit(b => b.replace(new vscode.Range(0, 0, editor.document.lineCount, 0), clean));
+        await editor.document.save();
+        await until(() => api.cards().length === 0);
+        editor.selection = new vscode.Selection(4, 0, 4, 5);
+        await vscode.commands.executeCommand('criticmarkReview.addComment');
+        assert.strictEqual(await api.handle({ type: 'submitDraft', body: 'Hm' }), true);
+        assert.strictEqual(fs.readFileSync(file, 'utf8'), clean);
+        assert.match(fs.readFileSync(sidecar, 'utf8'), /^\{line="5" before="[0-9a-f]{8}"==Plain==\}\{author="[^"]*" date="[^"]*">>Hm<<\}\n$/);
     });
 });

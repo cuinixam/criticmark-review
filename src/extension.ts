@@ -5,7 +5,7 @@ import {
     TextEdit, addComment, checkSelection, commentOnNode, deleteComment, deleteThread, editComment, isCurrent, reply, resolveSuggestion, setResolved,
 } from './markup/edits';
 import { parse } from './markup/parse';
-import { acceptEdit, addEntry, cardAt, contextAt, entryOf, placeCards, quoteAt, removeEntry, sidecarEnabled } from './markup/sidecar';
+import { acceptEdit, addEntry, cardAt, contextAt, entryOf, placeCards, quoteAt, removeEntry, reviewInSidecar, sidecarEnabled } from './markup/sidecar';
 import { Decorations } from './ui/Decorations';
 import { PanelMessage, ReviewPanel, VIEW_ID } from './ui/ReviewPanel';
 
@@ -30,13 +30,17 @@ function author(): string {
     }
 }
 
-function usesSidecar(document: vscode.TextDocument): boolean {
-    const extensions = vscode.workspace.getConfiguration('criticmarkReview').get<string[]>('sidecarExtensions', ['*']);
-    return document.uri.scheme === 'file' && document.languageId !== 'markdown' && sidecarEnabled(document.fileName, extensions);
+function sidecarExtensions(): string[] {
+    return vscode.workspace.getConfiguration('criticmarkReview').get<string[]>('sidecarExtensions', ['*']);
+}
+
+// Whether the file may have a sidecar. A markdown file with inline marks may still be reviewed inline.
+function sidecarAllowed(document: vscode.TextDocument): boolean {
+    return document.uri.scheme === 'file' && sidecarEnabled(document.fileName, sidecarExtensions());
 }
 
 function reviewable(document: vscode.TextDocument): boolean {
-    return document.languageId === 'markdown' || usesSidecar(document);
+    return document.languageId === 'markdown' || sidecarAllowed(document);
 }
 
 function sidecarUri(document: vscode.TextDocument): vscode.Uri {
@@ -69,6 +73,8 @@ export function activate(context: vscode.ExtensionContext): { handle: (message: 
     vscode.commands.executeCommand('setContext', 'criticmarkReview.hideResolved', hideResolved);
 
     const sidecarText = (document: vscode.TextDocument) => sidecars.get(document.uri.toString()) ?? '';
+    const usesSidecar = (document: vscode.TextDocument) => document.uri.scheme === 'file'
+        && reviewInSidecar(document.fileName, sidecarExtensions(), document.languageId === 'markdown', document.getText(), sidecarText(document).trim() !== '');
 
     // Returns false when the sidecar exists but cannot be read, so nothing overwrites it.
     const loadSidecar = async (document: vscode.TextDocument): Promise<boolean> => {
@@ -179,7 +185,7 @@ export function activate(context: vscode.ExtensionContext): { handle: (message: 
         if (editor) {
             current = reviewable(editor.document) ? editor.document : undefined;
             render();
-            if (current && usesSidecar(current)) {
+            if (current && sidecarAllowed(current)) {
                 void refresh(current);
             }
         }
@@ -352,7 +358,7 @@ export function activate(context: vscode.ExtensionContext): { handle: (message: 
                 return false;
             }
         }
-        if (current && usesSidecar(current) && !await loadSidecar(current)) {
+        if (current && sidecarAllowed(current) && !await loadSidecar(current)) {
             return false;
         }
         const found = locate(message.id, message.type === 'reply');
@@ -445,7 +451,7 @@ export function activate(context: vscode.ExtensionContext): { handle: (message: 
     };
 
     const showReview = (editor: vscode.TextEditor) => {
-        if (usesSidecar(editor.document)) {
+        if (sidecarAllowed(editor.document)) {
             void refresh(editor.document);
         } else if (reviewable(editor.document)) {
             decorate(editor.document);
@@ -457,7 +463,7 @@ export function activate(context: vscode.ExtensionContext): { handle: (message: 
     const onSidecarChange = (uri: vscode.Uri) => {
         const source = uri.path.slice(0, -'.review'.length);
         const document = vscode.workspace.textDocuments.find(d => d.uri.scheme === 'file' && d.uri.path === source);
-        if (document && usesSidecar(document)) {
+        if (document && sidecarAllowed(document)) {
             void refresh(document);
         }
     };
