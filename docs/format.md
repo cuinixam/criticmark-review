@@ -1,8 +1,8 @@
 # CriticMarkup review format
 
-This page is for AI agents and anyone who edits review markup without the extension. It describes the exact syntax the extension reads and writes. The Obsidian Track Changes plugin uses the same syntax, so a file works in both editors.
+This page is for AI agents and anyone who edits review markup without the extension. It describes the exact syntax the extension reads and writes. The syntax is the one of the Obsidian Track Changes plugin, but a review normally lives in a sidecar file, which Obsidian does not show.
 
-The review of a markdown file lives in the file itself. A file that is not markdown keeps its review in a sidecar file, see [Sidecar files](#sidecar-files). There is no database.
+The review of a file lives in a sidecar file next to it, see [Sidecar files](#sidecar-files). A markdown file can still hold its review in the file itself; [Sidecar files](#sidecar-files) says when. There is no database.
 
 ## Elements
 
@@ -77,7 +77,15 @@ An element that starts inside another element is ignored.
 
 ## Sidecar files
 
-Inline markup would break the syntax of a code file, so the review of `foo.c` lives next to it in `foo.c.review`. When you read a file that is not markdown, check for its `.review` file. Reply in that file and do not put markup into the source.
+Inline markup would break the syntax of a code file and makes a markdown file hard to read, so the review of `foo.c` lives next to it in `foo.c.review`, and the review of `notes.md` in `notes.md.review`.
+
+Where the review of a markdown file lives:
+
+- When the markdown file holds review markup outside code and has no `.md.review` file with content (an empty file or one with only whitespace does not count), the review is inline: read and reply in the file itself, and add new comments there too. One file never has threads in two places.
+- Otherwise the review is in `<file>.md.review`: reply and add comments there, and do not put markup into the markdown file. Markup that is already in the markdown file is then plain text, not part of the review.
+- The setting `criticmarkReview.sidecarExtensions` can leave markdown out (for example `[".py"]`). Then every markdown review is inline. Agents and tools that cannot read VS Code settings assume the default `["*"]`, so a user who leaves markdown out of the setting gets agent comments in a sidecar that the extension does not show.
+
+When you read any file, check for its `.review` file first. If it has content, reply in it and do not put markup into the source.
 
 The file is a list of entries separated by blank lines:
 

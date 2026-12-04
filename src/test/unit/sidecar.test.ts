@@ -2,7 +2,7 @@ import * as assert from 'assert';
 import { Card } from '../../markup/cards';
 import { TextEdit, deleteComment } from '../../markup/edits';
 import { parse } from '../../markup/parse';
-import { acceptEdit, addEntry, cardAt, contextAt, entryOf, findBlank, findQuote, lineHash, placeCards, quoteAt, removeEntry, sidecarEnabled } from '../../markup/sidecar';
+import { acceptEdit, addEntry, cardAt, contextAt, entryOf, findBlank, findQuote, lineHash, placeCards, quoteAt, removeEntry, reviewInSidecar, sidecarEnabled } from '../../markup/sidecar';
 
 function apply(text: string, edit: TextEdit): string {
     return text.slice(0, edit.from) + edit.insert + text.slice(edit.to);
@@ -21,6 +21,15 @@ suite('sidecar edits and selection', () => {
     test('sidecarEnabled treats a malformed setting as no extensions', () => {
         assert.strictEqual(sidecarEnabled('/a/foo.c', '.c' as unknown as string[]), false);
         assert.strictEqual(sidecarEnabled('/a/foo.c', [1, '.c'] as unknown as string[]), true);
+    });
+
+    test('reviewInSidecar sends markdown to the sidecar unless the setting leaves it out or it holds inline marks and has no sidecar', () => {
+        assert.strictEqual(reviewInSidecar('/a/x.md', ['*'], true, '# Plain\n', false), true);
+        assert.strictEqual(reviewInSidecar('/a/x.md', ['.py'], true, '# Plain\n', false), false);
+        assert.strictEqual(reviewInSidecar('/a/x.md', ['*'], true, 'a {==b==}{>>c<<}\n', false), false);
+        assert.strictEqual(reviewInSidecar('/a/x.md', ['*'], true, 'a {==b==}{>>c<<}\n', true), true);
+        assert.strictEqual(reviewInSidecar('/a/x.md', ['*'], true, '```\n{>>in a fence<<}\n```\n', false), true);
+        assert.strictEqual(reviewInSidecar('/a/x.c', ['*'], false, 'a {==b==}{>>c<<}\n', false), true);
     });
 
     test('entryOf finds an entry again in text that changed', () => {

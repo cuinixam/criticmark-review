@@ -1,7 +1,7 @@
 import { createHash } from 'crypto';
 import { Card, cards } from './cards';
 import { TextEdit, commentMarkup } from './edits';
-import { Parsed } from './parse';
+import { Parsed, parse } from './parse';
 
 export function sidecarEnabled(fileName: string, extensions: readonly string[]): boolean {
     const name = fileName.toLowerCase();
@@ -9,6 +9,11 @@ export function sidecarEnabled(fileName: string, extensions: readonly string[]):
         return false;
     }
     return extensions.filter(e => typeof e === 'string').some(e => e === '*' || name.endsWith(e.startsWith('.') ? e.toLowerCase() : `.${e.toLowerCase()}`));
+}
+
+// A markdown file that still holds inline marks and has no sidecar keeps its review inline until it is cleaned, so one file never has threads in two places.
+export function reviewInSidecar(fileName: string, extensions: readonly string[], markdown: boolean, text: string, hasSidecar: boolean): boolean {
+    return sidecarEnabled(fileName, extensions) && !(markdown && !hasSidecar && parse(text).nodes.length > 0);
 }
 
 interface Context {
