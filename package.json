@@ -4,7 +4,7 @@
   "publisher": "cuinixam",
   "description": "Review CriticMarkup comments and suggestions in markdown and other text files from a side panel, with the review kept in a sidecar file.",
   "icon": "media/icon.png",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "license": "MIT",
   "repository": {
     "type": "git",

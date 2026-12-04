@@ -1,3 +1,10 @@
+# [0.5.0](https://github.com/cuinixam/criticmark-review/compare/v0.4.1...v0.5.0) (2026-12-04)
+
+
+### Features
+
+* review markdown files in a sidecar file (CMR-006) ([653cb13](https://github.com/cuinixam/criticmark-review/commit/653cb131aeee8462cee23bf686b8585e412de887))
+
 ## [0.4.1](https://github.com/cuinixam/criticmark-review/compare/v0.4.0...v0.4.1) (2026-11-12)
 
 
