@@ -461,8 +461,8 @@ export function activate(context: vscode.ExtensionContext): { handle: (message: 
     // Agent replies land in the sidecar, which no editor has open, so its changes are only visible on disk.
     const watcher = vscode.workspace.createFileSystemWatcher('**/*.review');
     const onSidecarChange = (uri: vscode.Uri) => {
-        const source = uri.path.slice(0, -'.review'.length);
-        const document = vscode.workspace.textDocuments.find(d => d.uri.scheme === 'file' && d.uri.path === source);
+        const source = uri.with({ path: uri.path.slice(0, -'.review'.length) });
+        const document = vscode.workspace.textDocuments.find(d => d.uri.scheme === 'file' && d.uri.toString() === source.toString());
         if (document && sidecarAllowed(document)) {
             void refresh(document);
         }
