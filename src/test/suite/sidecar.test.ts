@@ -195,6 +195,49 @@ suite('Sidecar review', () => {
         }
     });
 
+    // The watcher reports `/c:/...`, an editor opened with `C:` has `/C:/...`.
+    test('an agent write to the sidecar of a file opened with an uppercase drive letter shows up', async function () {
+        if (process.platform !== 'win32') {
+            this.skip();
+        }
+        // two `until` waits of 5 s exceed the default mocha timeout.
+        this.timeout(20000);
+        const dir = fs.mkdtempSync(path.join(FIXTURES, 'tmp-'));
+        try {
+            const file = path.join(dir, 'upper.c');
+            fs.writeFileSync(file, SOURCE);
+            fs.writeFileSync(`${file}.review`, REVIEW);
+            await vscode.commands.executeCommand('vscode.open', vscode.Uri.file(file.replace(/^[a-z]:/, d => d.toUpperCase())));
+            const api = await vscode.extensions.getExtension('cuinixam.criticmark-review')!.activate() as Api;
+            await until(() => api.cards().length === 1);
+            fs.writeFileSync(`${file}.review`, REVIEW.replace(/<<\}\n$/, '<<}{author="Claude" date="2026-12-10">>Because.<<}\n'));
+            await until(() => api.cards()[0]?.raw.includes('Because.'));
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
+    test('an agent write to the sidecar of a file that is not open changes nothing', async () => {
+        const dir = fs.mkdtempSync(path.join(FIXTURES, 'tmp-'));
+        try {
+            const file = path.join(dir, 'open.c');
+            fs.writeFileSync(file, SOURCE);
+            fs.writeFileSync(`${file}.review`, REVIEW);
+            await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(file));
+            const api = await vscode.extensions.getExtension('cuinixam.criticmark-review')!.activate() as Api;
+            await until(() => api.cards().length === 1);
+            const before = JSON.stringify(api.cards());
+            const closed = path.join(dir, 'closed.c');
+            fs.writeFileSync(closed, SOURCE);
+            fs.writeFileSync(`${closed}.review`, REVIEW.replace('Why static?', 'Something else.'));
+            await new Promise(resolve => setTimeout(resolve, 500));
+            assert.strictEqual(JSON.stringify(api.cards()), before);
+            assert.ok(!vscode.workspace.textDocuments.some(d => d.uri.fsPath.toLowerCase().endsWith('closed.c')));
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
     test('an empty extension list limits the review to markdown', async () => {
         const config = vscode.workspace.getConfiguration('criticmarkReview');
         await config.update('sidecarExtensions', [], vscode.ConfigurationTarget.Global);
