@@ -195,6 +195,24 @@ suite('Sidecar review', () => {
         }
     });
 
+    // A window opened with `code -n <file>` has no workspace folder around the file.
+    test('an agent write and delete of a sidecar outside the workspace show up without a reload', async function () {
+        // three `until` waits of 5 s exceed the default mocha timeout.
+        this.timeout(20000);
+        const { sidecar, api } = await open(SOURCE);
+        try {
+            await until(() => api.cards().length === 0);
+            // a watcher outside the workspace reports nothing for about a second after it is created.
+            await new Promise(resolve => setTimeout(resolve, 1500));
+            fs.writeFileSync(sidecar, REVIEW);
+            await until(() => api.cards().length === 1);
+            fs.rmSync(sidecar);
+            await until(() => api.cards().length === 0);
+        } finally {
+            fs.rmSync(path.dirname(sidecar), { recursive: true, force: true });
+        }
+    });
+
     // The watcher reports `/c:/...`, an editor opened with `C:` has `/C:/...`.
     test('an agent write to the sidecar of a file opened with an uppercase drive letter shows up', async function () {
         if (process.platform !== 'win32') {

@@ -450,21 +450,33 @@ export function activate(context: vscode.ExtensionContext): { handle: (message: 
         }
     };
 
+    // Agent replies land in the sidecar, which no editor has open, so its changes are only visible on disk.
+    // A glob watcher sees only the workspace folders; a RelativePattern on the file's folder also sees files outside them.
+    const watchers = new Map<string, vscode.FileSystemWatcher>();
+    const watchSidecar = (document: vscode.TextDocument) => {
+        const key = document.uri.toString();
+        if (watchers.has(key)) {
+            return;
+        }
+        const sidecar = sidecarUri(document);
+        const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.joinPath(sidecar, '..'), '*.review'));
+        const onChange = (uri: vscode.Uri) => {
+            if (uri.toString() === sidecar.toString() && sidecarAllowed(document)) {
+                void refresh(document);
+            }
+        };
+        watcher.onDidCreate(onChange);
+        watcher.onDidChange(onChange);
+        watcher.onDidDelete(onChange);
+        watchers.set(key, watcher);
+    };
+
     const showReview = (editor: vscode.TextEditor) => {
         if (sidecarAllowed(editor.document)) {
+            watchSidecar(editor.document);
             void refresh(editor.document);
         } else if (reviewable(editor.document)) {
             decorate(editor.document);
-        }
-    };
-
-    // Agent replies land in the sidecar, which no editor has open, so its changes are only visible on disk.
-    const watcher = vscode.workspace.createFileSystemWatcher('**/*.review');
-    const onSidecarChange = (uri: vscode.Uri) => {
-        const source = uri.with({ path: uri.path.slice(0, -'.review'.length) });
-        const document = vscode.workspace.textDocuments.find(d => d.uri.scheme === 'file' && d.uri.toString() === source.toString());
-        if (document && sidecarAllowed(document)) {
-            void refresh(document);
         }
     };
 
@@ -489,6 +501,8 @@ export function activate(context: vscode.ExtensionContext): { handle: (message: 
                 draft = undefined;
             }
             sidecars.delete(document.uri.toString());
+            watchers.get(document.uri.toString())?.dispose();
+            watchers.delete(document.uri.toString());
             if (document === current) {
                 current = undefined;
                 render();
@@ -497,8 +511,7 @@ export function activate(context: vscode.ExtensionContext): { handle: (message: 
         vscode.window.onDidChangeVisibleTextEditors(editors => {
             editors.forEach(showReview);
         }),
-        watcher,
-        ...[watcher.onDidCreate, watcher.onDidChange, watcher.onDidDelete].map(event => event(onSidecarChange)),
+        { dispose: () => watchers.forEach(watcher => watcher.dispose()) },
         vscode.workspace.onDidChangeConfiguration(e => {
             if (e.affectsConfiguration('criticmarkReview.sidecarExtensions')) {
                 vscode.window.visibleTextEditors.forEach(editor => {
