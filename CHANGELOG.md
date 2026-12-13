@@ -1,3 +1,10 @@
+## [0.5.2](https://github.com/cuinixam/criticmark-review/compare/v0.5.1...v0.5.2) (2026-12-13)
+
+
+### Bug Fixes
+
+* show sidecar changes of a file outside the workspace folder (CMR-008) ([1f68b69](https://github.com/cuinixam/criticmark-review/commit/1f68b699f23aed69f7f4556419423d8f26990143))
+
 ## [0.5.1](https://github.com/cuinixam/criticmark-review/compare/v0.5.0...v0.5.1) (2026-12-13)
 
 
