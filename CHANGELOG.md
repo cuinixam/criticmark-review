@@ -1,3 +1,10 @@
+## [0.5.1](https://github.com/cuinixam/criticmark-review/compare/v0.5.0...v0.5.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* refresh sidecar reviews on windows when an agent writes them (CMR-007) ([7f22356](https://github.com/cuinixam/criticmark-review/commit/7f223560dce5d3b843b9802f246e15d4a9231482))
+
 # [0.5.0](https://github.com/cuinixam/criticmark-review/compare/v0.4.1...v0.5.0) (2026-12-04)
 
 
