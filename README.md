@@ -36,7 +36,7 @@ The differences from an inline review:
 - **Accept** is also refused when the same code appears several times and the lines around it do not identify the copy.
 - `Cmd+Z` does not reach the sidecar, as with a pull request review. Comments can be edited or deleted and threads reopened, but a delete is final. After **Accept**, undo in the file restores the code and the suggestion stays gone.
 
-Sidecar files are normal files in your repository. Do not add them to `.gitignore`, because that would hide open review comments, and remove them before you push. Agent replies appear at once for files in your workspace; for a file outside it, switch back to its editor.
+Sidecar files are normal files in your repository. Do not add them to `.gitignore`, because that would hide open review comments, and remove them before you push. Agent replies appear at once, also for a file outside your workspace.
 
 ## Install
 
